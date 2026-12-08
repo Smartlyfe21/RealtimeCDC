@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 CDC Dashboard - Real-time Event Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: #ffffff;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .event-card {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse-green {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+        }
+
+        .pulse-live {
+            animation: pulse-green 2s infinite;
+        }
+
+        .stat-value {
+            color: #1f2937;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #f3f4f6;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 3px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.2s;
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .event-card:hover {
+            cursor: pointer;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+        }
+    </style>
+</head>
+<body class="text-gray-900">
+    <!-- Header -->
+    <header class="glass-card border-b sticky top-0 z-50">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="text-3xl">🚀</div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900">
+                            CDC Dashboard
+                        </h1>
+                        <p class="text-sm text-gray-600">Real-time Change Data Capture Monitor</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="connectionStatus" class="flex items-center space-x-2 px-4 py-2 rounded-full glass-card" role="status">
+                        <div class="w-3 h-3 rounded-full bg-yellow-500" id="statusDot"></div>
+                        <span class="text-sm" id="statusText">Connecting...</span>
+                    </div>
+                    <div class="text-sm text-gray-600">
+                        <span id="currentTime"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-8">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
+            <!-- Total Events -->
+            <div class="glass-card rounded-xl p-6">
+                <div class="text-gray-600 text-sm mb-2">Total Events</div>
+                <div class="text-3xl font-bold stat-value" id="totalEvents">0</div>
+                <div class="text-xs text-gray-500 mt-1">
+                    <span id="eventsPerSec">0.00</span> events/sec
+                </div>
+            </div>
+
+            <!-- Creates -->
+            <div class="glass-card rounded-xl p-6 border-l-4 border-green-500">
+                <div class="text-gray-600 text-sm mb-2">➕ Creates</div>
+                <div class="text-3xl font-bold text-green-600" id="creates">0</div>
+            </div>
+
+            <!-- Updates -->
+            <div class="glass-card rounded-xl p-6 border-l-4 border-blue-500">
+                <div class="text-gray-600 text-sm mb-2">✏️ Updates</div>
+                <div class="text-3xl font-bold text-blue-600" id="updates">0</div>
+            </div>
+
+            <!-- Deletes -->
+            <div class="glass-card rounded-xl p-6 border-l-4 border-red-500">
+                <div class="text-gray-600 text-sm mb-2">❌ Deletes</div>
+                <div class="text-3xl font-bold text-red-600" id="deletes">0</div>
+            </div>
+
+            <!-- Reads -->
+            <div class="glass-card rounded-xl p-6 border-l-4 border-purple-500">
+                <div class="text-gray-600 text-sm mb-2">📖 Reads</div>
+                <div class="text-3xl font-bold text-purple-600" id="reads">0</div>
+            </div>
+
+            <!-- Uptime -->
+            <div class="glass-card rounded-xl p-6 border-l-4 border-yellow-500">
+                <div class="text-gray-600 text-sm mb-2">⏱ Uptime</div>
+                <div class="text-xl font-bold text-yellow-600" id="uptime">00:00:00</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Chart Section -->
+            <div class="lg:col-span-2 glass-card rounded-xl p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <span class="mr-2">📊</span> Events by Table
+                </h2>
+                <div class="h-64">
+                    <canvas id="tableChart" aria-label="Events by table"></canvas>
+                </div>
+            </div>
+
+            <!-- Operation Distribution -->
+            <div class="glass-card rounded-xl p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <span class="mr-2">🎯</span> Operation Types
+                </h2>
+                <div class="h-64">
+                    <canvas id="operationChart" aria-label="Operation counts"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Event Stream -->
+        <div class="mt-8 glass-card rounded-xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-semibold flex items-center text-gray-900">
+                    <span class="mr-2">📡</span> Live Event Stream
+                    <span id="liveBadge" class="ml-3 px-2 py-1 text-xs bg-green-100 text-green-700 border border-green-300 rounded-full pulse-live" hidden>
+                        LIVE
+                    </span>
+                </h2>
+                <button onclick="clearEvents()" class="px-4 py-2 text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition">
+                    Clear Events
+                </button>
+            </div>
+
+            <div id="eventStream" class="h-96 overflow-y-auto scrollbar-thin space-y-2">
+                <div class="text-center text-gray-600 py-8">
+                    <div class="text-4xl mb-2">💡</div>
+                    <p>Waiting for CDC events...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Architecture Info -->
+        <div class="mt-8 glass-card rounded-xl p-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <span class="mr-2">🏗️</span> Architecture Overview
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                <div class="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <div class="text-3xl mb-2">🐘</div>
+                    <div class="font-semibold text-gray-900">PostgreSQL</div>
+                    <div class="text-xs text-gray-600">Source Database</div>
+                </div>
+                <div class="text-center text-2xl text-gray-400">→</div>
+                <div class="text-center p-4 bg-orange-50 rounded-lg border border-orange-200">
+                    <div class="text-3xl mb-2">🔄</div>
+                    <div class="font-semibold text-gray-900">Debezium</div>
+                    <div class="text-xs text-gray-600">CDC Connector</div>
+                </div>
+                <div class="text-center text-2xl text-gray-400">→</div>
+                <div class="text-center p-4 bg-green-50 rounded-lg border border-green-200">
+                    <div class="text-3xl mb-2">📨</div>
+                    <div class="font-semibold text-gray-900">Kafka</div>
+                    <div class="text-xs text-gray-600">Event Streaming</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 text-gray-600 text-sm border-t border-gray-200 mt-8">
+        <p>🚀 Enterprise CDC Demo | PostgreSQL + Debezium + Kafka</p>
+        <p class="mt-1">Built for YouTube Tutorial - 2026 Implementation</p>
+    </footer>
+
+    <!-- Event Details Modal -->
+    <div id="eventModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-content">
+            <div class="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                <div>
+                    <h2 id="modalTitle" class="text-xl font-bold text-gray-900 flex items-center">
+                        <span class="mr-3">📋</span> Event Details
+                    </h2>
+                    <p class="text-sm text-gray-600 mt-1" id="modalSubtitle"></p>
+                </div>
+                <button id="closeDetails" onclick="closeModal()" aria-label="Close event details" class="text-gray-500 hover:text-gray-700 text-2xl font-bold p-2 rounded-full">×</button>
+                <!-- Reconstructed continuation from the dashboard as demonstrated in the recording. -->
+            </div>
+            <div style="max-height: calc(90vh - 9rem); overflow: auto" class="p-6 space-y-4">
+                <section id="beforeSection">
+                    <h3 class="text-sm font-semibold mb-2"><span class="bg-red-100 text-red-800 rounded px-2 py-1">BEFORE</span> Old Values</h3>
+                    <pre id="beforeState" class="bg-red-50 rounded p-4 text-xs whitespace-pre-wrap break-all"></pre>
+                </section>
+                <section id="afterSection">
+                    <h3 class="text-sm font-semibold mb-2"><span id="afterBadge" class="bg-green-100 text-green-800 rounded px-2 py-1"></span> <span id="afterLabel"></span></h3>
+                    <pre id="afterState" class="bg-green-50 rounded p-4 text-xs whitespace-pre-wrap break-all"></pre>
+                </section>
+                <pre id="rawEvent" class="bg-gray-50 rounded p-4 text-xs whitespace-pre-wrap break-all" hidden></pre>
+                <section id="sourceSection">
+                    <h3 class="text-sm font-semibold mb-2">Source Metadata</h3>
+                    <pre id="sourceMetadata" class="bg-gray-50 rounded p-4 text-xs whitespace-pre-wrap break-all"></pre>
+                </section>
+            </div>
+            <div class="flex justify-end px-6 py-3 border-t bg-gray-50">
+                <button id="closeFooter" onclick="closeModal()" class="bg-gray-800 text-white rounded px-4 py-2">Close</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const byId = id => document.getElementById(id);
+        const counts = ['totalEvents', 'creates', 'updates', 'deletes', 'reads'];
+        const labels = { c: 'CREATE', u: 'UPDATE', d: 'DELETE', r: 'READ' };
+        const icons = { c: '➕', u: '✏️', d: '❌', r: '📖' };
+        const colors = { c: '#22c55e', u: '#3b82f6', d: '#ef4444', r: '#8b5cf6' };
+        const stream = byId('eventStream');
+        const modal = byId('eventModal');
+        let stats;
+        let lastId = 0;
+        let focusedCard;
+
+        function createChart(id, type, labels, colors) {
+            if (!window.Chart) return null;
+            return new Chart(byId(id), {
+                type,
+                data: { labels, datasets: [{ label: 'Events', data: [], backgroundColor: colors, borderWidth: 0 }] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: type === 'doughnut', position: 'bottom' } },
+                    ...(type === 'bar' ? { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } : {})
+                }
+            });
+        }
+        const tableChart = createChart('tableChart', 'bar', [], ['#3b82f6', '#8b5cf6', '#22c55e', '#f97316', '#db2777']);
+        const operationChart = createChart('operationChart', 'doughnut', ['Creates', 'Updates', 'Deletes', 'Reads'], Object.values(colors));
+
+        function refreshChart(chart, id, labels, values) {
+            if (chart) {
+                chart.data.labels = labels;
+                chart.data.datasets[0].data = values;
+                chart.update();
+            } else {
+                // Keep the counts readable when the Chart.js CDN is unreachable.
+                const canvas = byId(id);
+                canvas.hidden = true;
+                let fallback = byId(id + 'Summary');
+                if (!fallback) {
+                    fallback = document.createElement('p');
+                    fallback.id = id + 'Summary';
+                    canvas.after(fallback);
+                }
+                fallback.textContent = labels.map((label, i) => label + ': ' + values[i]).join(' · ') || 'Waiting for events...';
+            }
+        }
+
+        function updateTime() {
+            byId('currentTime').textContent = new Date().toLocaleTimeString();
+            if (!stats) return;
+            const elapsed = Math.max(0, Math.floor((Date.now() - stats.startTime) / 1000));
+            byId('uptime').textContent = [Math.floor(elapsed / 3600), Math.floor(elapsed / 60) % 60, elapsed % 60]
+                .map(part => String(part).padStart(2, '0')).join(':');
+            byId('eventsPerSec').textContent = (stats.totalEvents / Math.max(elapsed, 1)).toFixed(2);
+        }
+
+        function applyStats(next) {
+            if (stats && stats.startTime !== next.startTime) {
+                stream.replaceChildren();
+                lastId = 0;
+            }
+            stats = next;
+            for (const key of counts) byId(key).textContent = stats[key].toLocaleString();
+            refreshChart(tableChart, 'tableChart', Object.keys(stats.eventsByTable), Object.values(stats.eventsByTable));
+            refreshChart(operationChart, 'operationChart', ['Creates', 'Updates', 'Deletes', 'Reads'], counts.slice(1).map(key => stats[key]));
+            updateTime();
+        }
+
+        function openDetails(event, card) {
+            focusedCard = card;
+            const operation = labels[event.operation] || event.operation;
+            byId('modalSubtitle').textContent = `${icons[event.operation] || ''} ${operation} on ${event.table} at ${new Date(event.timestamp).toLocaleString()}`;
+            const hasBefore = event.before != null;
+            const hasAfter = event.after != null;
+            byId('beforeSection').hidden = !hasBefore;
+            byId('afterSection').hidden = !hasAfter;
+            byId('afterBadge').textContent = event.operation === 'c' ? 'NEW' : 'AFTER';
+            byId('afterLabel').textContent = event.operation === 'c' ? 'Created Values' : 'New Values';
+            byId('beforeState').textContent = JSON.stringify(event.before, null, 2);
+            byId('afterState').textContent = JSON.stringify(event.after, null, 2);
+            byId('rawEvent').hidden = hasBefore || hasAfter;
+            byId('rawEvent').textContent = hasBefore || hasAfter ? '' : JSON.stringify(event, null, 2);
+            byId('sourceSection').hidden = !Object.keys(event.source || {}).length;
+            byId('sourceMetadata').textContent = JSON.stringify(event.source, null, 2);
+            modal.classList.add('active');
+            byId('closeDetails').focus();
+        }
+        function closeModal() {
+            modal.classList.remove('active');
+            if (focusedCard && focusedCard.isConnected) focusedCard.focus();
+        }
+        modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+        modal.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeModal();
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                const next = document.activeElement === byId('closeDetails') ? 'closeFooter' : 'closeDetails';
+                byId(next).focus();
+            }
+        });
+
+        function clearEvents() {
+            const empty = document.createElement('p');
+            empty.className = 'text-center text-gray-600 py-8';
+            empty.textContent = 'Waiting for CDC events...';
+            stream.replaceChildren(empty);
+        }
+        function addEvent(event) {
+            if (event.id <= lastId) return;
+            lastId = event.id;
+            if (!stream.querySelector('.event-card')) stream.replaceChildren();
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'event-card block w-full text-left rounded-lg border p-3';
+            card.style.borderLeft = '4px solid ' + (colors[event.operation] || '#64748b');
+            card.style.backgroundColor = (colors[event.operation] || '#64748b') + '10';
+            const title = document.createElement('strong');
+            title.textContent = `${icons[event.operation] || ''} ${labels[event.operation] || event.operation}  ${event.table}`;
+            const time = document.createElement('time');
+            time.className = 'float-right text-xs text-gray-500';
+            time.dateTime = event.timestamp;
+            time.textContent = new Date(event.timestamp).toLocaleTimeString();
+            const preview = document.createElement('pre');
+            preview.className = 'text-xs text-gray-600 overflow-hidden mt-1 whitespace-pre-wrap break-all';
+            const lines = JSON.stringify(event.after ?? event.before ?? event, null, 2).split('\n');
+            preview.textContent = lines.slice(0, 5).join('\n') + (lines.length > 5 ? '\n  ...' : '');
+            card.append(title, time, preview);
+            card.addEventListener('click', () => openDetails(event, card));
+            stream.prepend(card);
+            if (stream.children.length > 50) stream.lastElementChild.remove();
+        }
+
+        function setConnection(connected) {
+            byId('statusText').textContent = connected ? 'Connected' : 'Reconnecting...';
+            byId('statusDot').style.backgroundColor = connected ? '#22c55e' : '#eab308';
+            byId('liveBadge').hidden = !connected;
+        }
+        function connect() {
+            const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const socket = new WebSocket(scheme + '//' + location.host);
+            socket.addEventListener('open', () => setConnection(true));
+            socket.addEventListener('message', event => {
+                const message = JSON.parse(event.data);
+                if (message.type === 'stats') applyStats(message.data);
+                if (message.type === 'event') addEvent(message.data);
+            });
+            socket.addEventListener('close', () => {
+                setConnection(false);
+                setTimeout(connect, 2000);
+            });
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+        connect();
+    </script>
+</body>
+</html>

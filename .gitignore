@@ -1,0 +1,13 @@
+/postgres_data/
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+logs/
+*.log
+.idea/
+.DS_Store
